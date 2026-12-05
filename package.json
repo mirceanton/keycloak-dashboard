@@ -12,7 +12,7 @@
     "lint": "pnpm --filter @keycloak-dashboard/shared build && pnpm -r lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:e2e": "playwright test"
+    "test:e2e": "pnpm --filter @keycloak-dashboard/shared build && pnpm --filter @keycloak-dashboard/server build && playwright test"
   },
   "devDependencies": {
     "prettier": "^3.9.6",

@@ -3,7 +3,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import serveStatic from "@fastify/static";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, basename, sep } from "node:path";
 import type { AppsResponse, SessionResponse } from "@keycloak-dashboard/shared";
 import type { Config } from "./config.js";
 import type { Identity } from "./identity.js";
@@ -11,6 +11,7 @@ import { AuthenticationError } from "./identity.js";
 import { Sessions } from "./sessions.js";
 import type { KeycloakAdmin } from "./keycloak.js";
 import { visibleApps } from "./catalogue.js";
+import { retiredHomerWorker } from "./legacy-worker.js";
 export interface Dependencies {
   identity: Identity;
   admin: Pick<KeycloakAdmin, "catalogue" | "userGroups">;
@@ -141,9 +142,46 @@ export async function createApp(config: Config, deps: Dependencies) {
     request.log.error({ route: request.routeOptions.url }, "Upstream request failed");
     return reply.code(503).send({ error: "Your apps are temporarily unavailable. Please try again." });
   });
+  // Browser worker updates fetch this original URL even when Homer serves a cached page.
+  app.get("/sw.js", async (_request, reply) =>
+    reply
+      .header("cache-control", "no-store")
+      .header("service-worker-allowed", "/")
+      // Clear only the HTTP cache, avoiding a stale HTML entry after worker removal.
+      .header("clear-site-data", '"cache"')
+      .type("application/javascript; charset=utf-8")
+      .send(retiredHomerWorker),
+  );
+  // An old dashboard service worker can keep serving its own cached homepage.
+  // Use a distinct, uncached navigation to retire it without clearing login cookies.
+  app.get("/reset-cache", async (_request, reply) =>
+    reply
+      .header("cache-control", "no-store")
+      .header("clear-site-data", '"cache", "storage"')
+      .type("text/html; charset=utf-8")
+      .send(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="1;url=/"><title>Refreshing dashboard</title></head><body><h1>Refreshing your dashboard…</h1><p>Clearing old cached pages and site preferences. Login cookies are kept.</p><p><a href="/">Open the dashboard</a></p></body></html>',
+      ),
+  );
   const staticDir = process.env.STATIC_WEB_DIR;
   if (staticDir && existsSync(resolve(staticDir, "index.html"))) {
-    await app.register(serveStatic, { root: resolve(staticDir), maxAge: "1h" });
+    await app.register(serveStatic, {
+      root: resolve(staticDir),
+      maxAge: 0,
+      setHeaders(response, filePath) {
+        const hashedAsset =
+          filePath.includes(`${sep}assets${sep}`) &&
+          /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/i.test(basename(filePath));
+        response.header(
+          "cache-control",
+          basename(filePath) === "index.html"
+            ? "no-store"
+            : hashedAsset
+              ? "public, max-age=31536000, immutable"
+              : "no-cache",
+        );
+      },
+    });
     app.setNotFoundHandler((request, reply) => {
       if (
         ["GET", "HEAD"].includes(request.method) &&
@@ -151,7 +189,7 @@ export async function createApp(config: Config, deps: Dependencies) {
         !request.url.startsWith("/auth/") &&
         !request.url.includes(".")
       ) {
-        return reply.header("cache-control", "no-cache").sendFile("index.html");
+        return reply.header("cache-control", "no-store").sendFile("index.html");
       }
       return reply.code(404).send({ error: "Not found" });
     });
