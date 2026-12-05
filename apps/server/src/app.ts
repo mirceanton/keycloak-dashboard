@@ -49,6 +49,8 @@ export async function createApp(config: Config, deps: Dependencies) {
   app.get("/healthz", async () => ({ status: "ok" }));
   app.get("/api/session", async (request): Promise<SessionResponse> => ({
     title: config.title,
+    subtitle: config.subtitle,
+    icon: config.icon,
     user: sessions.peek(request.cookies[sessionCookie])?.user ?? null,
   }));
   app.get(

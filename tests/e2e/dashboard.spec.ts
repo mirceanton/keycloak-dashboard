@@ -29,7 +29,12 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://icons.example.test/**", (route) => route.abort());
   await page.route("**/api/session", (route) =>
     route.fulfill({
-      json: { title: "Your apps", user: { name: "Mircea Anton", email: "hello@example.test" } },
+      json: {
+        title: "Your apps",
+        subtitle: "Everything you need, together in one place.",
+        icon: "/favicon.svg",
+        user: { name: "Mircea Anton", email: "hello@example.test" },
+      },
     }),
   );
   await page.route("**/api/apps", (route) =>
@@ -65,11 +70,44 @@ test("shows refresh errors and an actionable signed-out screen", async ({ page }
   );
   await page.getByRole("button", { name: "Refresh apps" }).click();
   await expect(page.getByRole("alert")).toContainText("temporarily unavailable");
-  await page.route("**/api/session", (route) => route.fulfill({ json: { title: "Your apps", user: null } }));
+  await page.route("**/api/session", (route) =>
+    route.fulfill({
+      json: {
+        title: "Your apps",
+        subtitle: "Everything you need, together in one place.",
+        icon: "/favicon.svg",
+        user: null,
+      },
+    }),
+  );
   await page.reload();
   await expect(page.getByRole("link", { name: "Sign in with Keycloak" })).toHaveAttribute(
     "href",
     "/auth/login",
   );
   await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveCount(0);
+});
+
+test("applies runtime branding before and after sign-in", async ({ page }) => {
+  const branding = { title: "Anton Home", subtitle: "Your homelab, together.", icon: "/custom-logo.svg" };
+  await page.route("**/custom-logo.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="14" fill="blue" /></svg>',
+    }),
+  );
+  await page.route("**/api/session", (route) => route.fulfill({ json: { ...branding, user: null } }));
+  await page.goto("/");
+  await expect(page).toHaveTitle("Anton Home");
+  await expect(page.getByRole("heading", { name: "Anton Home", exact: true })).toBeVisible();
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/custom-logo.svg");
+  await expect(page.locator(".welcome-mark img")).toHaveAttribute("src", "/custom-logo.svg");
+  await expect(page.locator(".welcome > p")).toHaveText(branding.subtitle);
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ json: { ...branding, user: { name: "Mircea", email: null } } }),
+  );
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Anton Home home" })).toBeVisible();
+  await expect(page.locator(".heading p")).toHaveText(branding.subtitle);
+  await expect(page.locator(".brand-mark img")).toHaveAttribute("src", branding.icon);
 });

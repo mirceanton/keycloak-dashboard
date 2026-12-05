@@ -91,6 +91,9 @@ beforeAll(async () => {
   issuer = address + "/realms/home";
   const config = loadConfig({
     NODE_ENV: "test",
+    APP_TITLE: "Anton Home",
+    APP_SUBTITLE: "Your homelab, together.",
+    APP_ICON: "/custom-logo.svg",
     APP_URL: "http://dashboard.test",
     OIDC_ISSUER_URL: issuer,
     OIDC_CLIENT_ID: "dashboard",
@@ -186,4 +189,15 @@ it("signs in, filters the catalogue, refreshes role changes, and protects POST r
   expect(out.statusCode).toBe(200);
   expect(out.json().redirectUrl).toContain("/logout");
   expect((await app.inject({ url: "/api/apps", cookies })).statusCode).toBe(401);
+});
+
+it("exposes only public runtime branding before authentication", async () => {
+  const result = await app.inject("/api/session");
+  expect(result.json()).toEqual({
+    user: null,
+    title: "Anton Home",
+    subtitle: "Your homelab, together.",
+    icon: "/custom-logo.svg",
+  });
+  expect(result.headers["cache-control"]).toBe("no-store");
 });
