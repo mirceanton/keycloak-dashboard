@@ -41,11 +41,12 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { apps, updatedAt: "2026-12-05T00:00:00Z" } }),
   );
 });
-test("searches apps, filters categories, falls back from missing icons, and changes theme", async ({
+test("searches grouped apps, switches layouts, falls back from missing icons, and changes theme", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Hello, Mircea." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Maker", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "App categories" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveAttribute(
     "href",
     "https://models.example.test/",
@@ -54,8 +55,13 @@ test("searches apps, filters categories, falls back from missing icons, and chan
   await expect(page.getByRole("link", { name: /SolidCraft/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search" }).click();
-  await page.getByRole("button", { name: /Maker/ }).click();
-  await expect(page.getByRole("link", { name: /SearXNG/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Row layout" }).click();
+  await expect(page.locator(".collections")).toHaveClass(/rows/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Row layout" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Column layout" }).click();
+  await expect(page.getByRole("link", { name: /SearXNG/ })).toBeVisible();
+  await page.locator('summary[aria-label="Account menu"]').click();
   await page.getByRole("button", { name: /Switch to .* theme/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", /dark|light/);
   await expect(
@@ -108,6 +114,6 @@ test("applies runtime branding before and after sign-in", async ({ page }) => {
   );
   await page.reload();
   await expect(page.getByRole("link", { name: "Anton Home home" })).toBeVisible();
-  await expect(page.locator(".heading p")).toHaveText(branding.subtitle);
+  await expect(page.locator(".brand-light")).toHaveText(branding.subtitle);
   await expect(page.locator(".brand-mark img")).toHaveAttribute("src", branding.icon);
 });

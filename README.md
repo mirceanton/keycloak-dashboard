@@ -6,7 +6,7 @@ A personal app launcher built from your Keycloak clients and permissions. Sign i
 - **Flexible role matching.** `APP_ROLE_REGEX=.+` accepts any non-empty client role. Use `^access$` for an explicit access-role convention.
 - **Categories from groups.** `home-automation` becomes **Home Automation**. Nested memberships inherit parent groups' mappings; composite roles are expanded. An app appears in each applicable collection. Direct role assignments without a granting group appear in **Other**.
 - **Optional icons.** Set `dashboard.icon` on the Keycloak client to an HTTP(S) image URL or a path relative to the app URL. Missing or broken icons fall back to initials. Icons load in the browser without a backend image proxy.
-- Search, category navigation, dark/light themes, keyboard search (`/`), and mobile layouts.
+- Compact grouped cards, column/row layouts, dark/light themes, keyboard search (`/`), and mobile layouts.
 
 ![Dashboard preview with example apps](docs/screenshots/dashboard.png)
 
