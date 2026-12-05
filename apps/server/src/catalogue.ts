@@ -68,7 +68,13 @@ export function visibleApps(
         pattern.lastIndex = 0;
         return role.length > 0 && pattern.test(role);
       });
-      if (!matched.length || client.enabled === false || !client.baseUrl?.trim()) return [];
+      if (
+        client.attributes?.["dashboard.enabled"] !== "true" ||
+        !matched.length ||
+        client.enabled === false ||
+        !client.baseUrl?.trim()
+      )
+        return [];
       const root = safeUrl(client.rootUrl?.replaceAll("${authBaseUrl}", issuerBase), issuerBase + "/");
       const url = safeUrl(client.baseUrl.replaceAll("${authBaseUrl}", issuerBase), root ?? issuerBase + "/");
       if (!url) return [];

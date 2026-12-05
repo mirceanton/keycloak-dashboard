@@ -8,12 +8,29 @@ const catalogue: Catalogue = {
       clientId: "modelhub",
       name: "ModelHub",
       baseUrl: "https://models.test",
-      attributes: { "dashboard.icon": "/icon.svg" },
+      attributes: { "dashboard.enabled": "true", "dashboard.icon": "/icon.svg" },
     },
-    { id: "tool", clientId: "tool", baseUrl: "/tool", rootUrl: "https://tools.test" },
-    { id: "bad", clientId: "bad", baseUrl: "javascript:alert(1)" },
-    { id: "internal", clientId: "internal" },
-    { id: "disabled", clientId: "disabled", baseUrl: "https://disabled.test", enabled: false },
+    {
+      id: "tool",
+      clientId: "tool",
+      baseUrl: "/tool",
+      rootUrl: "https://tools.test",
+      attributes: { "dashboard.enabled": "true" },
+    },
+    {
+      id: "bad",
+      clientId: "bad",
+      baseUrl: "javascript:alert(1)",
+      attributes: { "dashboard.enabled": "true" },
+    },
+    { id: "internal", clientId: "internal", attributes: { "dashboard.enabled": "true" } },
+    {
+      id: "disabled",
+      clientId: "disabled",
+      baseUrl: "https://disabled.test",
+      enabled: false,
+      attributes: { "dashboard.enabled": "true" },
+    },
   ],
   groups: [
     {
@@ -50,6 +67,15 @@ describe("app discovery", () => {
         categories: ["Maker"],
       },
     ]);
+  });
+  it("requires explicit opt-in even when a client has a URL and matching role", () => {
+    for (const enabled of [undefined, "false", "TRUE", "1"]) {
+      const copy = structuredClone(catalogue);
+      copy.clients[0]!.attributes = enabled === undefined ? {} : { "dashboard.enabled": enabled };
+      expect(
+        visibleApps(copy, { modelhub: { roles: ["readonly"] } }, ["maker"], /.+/, "https://id.test"),
+      ).toEqual([]);
+    }
   });
   it("supports strict matching and never shows roles from a different client", () => {
     expect(
