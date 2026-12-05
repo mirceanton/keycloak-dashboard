@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import Fastify from "fastify";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { loadConfig } from "./config.js";
@@ -10,6 +10,7 @@ const keys = await generateKeyPair("RS256");
 let issuer = "";
 let nonce = "";
 let audience = "dashboard";
+let includeSubject = true;
 let userRoles = ["readonly"];
 let refreshes = 0;
 let tokenCalls = 0;
@@ -43,11 +44,11 @@ beforeAll(async () => {
     if (body.grant_type === "refresh_token") refreshes++;
     const access = await new SignJWT({
       azp: audience,
+      ...(includeSubject ? { sub: "user" } : {}),
       resource_access: { modelhub: { roles: userRoles } },
       typ: "Bearer",
     })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
-      .setSubject("user")
       .setIssuer(issuer)
       .setIssuedAt()
       .setExpirationTime("5m")
@@ -200,4 +201,25 @@ it("exposes only public runtime branding before authentication", async () => {
     icon: "/custom-logo.svg",
   });
   expect(result.headers["cache-control"]).toBe("no-store");
+});
+
+it("diagnoses a missing access-token sub claim without logging sensitive data", async () => {
+  const warn = vi.spyOn(app.log, "warn");
+  includeSubject = false;
+  try {
+    const result = await login();
+    expect(result.statusCode).toBe(400);
+    expect(result.json()).toEqual({ error: "Sign-in failed. Please start a new login." });
+    expect(warn).toHaveBeenCalledWith(
+      { code: "ERR_JWT_CLAIM_VALIDATION_FAILED", claim: "sub" },
+      "OIDC callback validation failed",
+    );
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).not.toContain("rotating-token");
+    expect(logged).not.toContain("secret");
+    expect(logged).not.toContain("code=test");
+  } finally {
+    includeSubject = true;
+    warn.mockRestore();
+  }
 });
