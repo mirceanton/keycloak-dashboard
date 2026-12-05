@@ -144,6 +144,8 @@ If catalogue requests return 401 even though the service account has its read-on
 
 ### Cached pages after replacing another dashboard
 
-For a one-time reset, open `/reset-cache` in the affected browser profile. It clears this origin's HTTP cache, offline/service-worker storage, and saved site preferences, then returns to the dashboard. Login cookies are retained. The response uses `Clear-Site-Data`, which requires a secure context and browser support; a legacy worker that intercepts every navigation may still require manually clearing the site's data in browser settings.
+For immediate recovery before deploying this fix, force reload (Cmd+Shift+R on macOS, Ctrl+Shift+R on Windows/Linux). If the old page persists, clear stored site data for this dashboard origin in the browser settings and reopen it.
+
+For a one-time reset after deploying this fix, open `/reset-cache` in the affected browser profile. It clears this origin's HTTP cache, offline/service-worker storage, and saved site preferences, then returns to the dashboard. Login cookies are retained. The response uses `Clear-Site-Data`, which requires a secure context and browser support; a legacy worker that intercepts every navigation may still require manually clearing the site's data in browser settings.
 
 HTML responses are never stored. Fingerprinted build assets can be cached for a year; unversioned assets must be revalidated. Normal page loads do not clear browser storage or cookies.
