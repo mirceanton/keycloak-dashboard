@@ -22,7 +22,7 @@ Create two confidential OpenID Connect clients in the same realm.
 - Enable the standard authorization-code flow; disable direct-access grants and service accounts.
 - Register the exact redirect URI `https://dashboard.example.com/auth/callback` and post-logout redirect URI `https://dashboard.example.com/`.
 - For local development, use `http://localhost:5173/auth/callback` and `http://localhost:5173/` instead.
-- Assign `profile`, `email`, and `roles` as default client scopes.
+- Assign `basic`, `profile`, `email`, and `roles` as default client scopes. Keycloak uses `basic` to add the access token's `sub` claim; the dashboard requires it to bind app roles to the signed-in user.
 - Allow the dashboard's role scope to include all app roles it needs to discover. **Full scope allowed** is the simplest initial configuration. If it is disabled, explicitly allow the relevant roles instead. The standard client-role mapper must include `resource_access` in the access token.
 - Configure the client secret as `OIDC_CLIENT_SECRET`.
 
@@ -32,6 +32,7 @@ The dashboard validates OIDC state, nonce, and PKCE. It also checks the access t
 
 - Client ID: `keycloak-dashboard-catalogue`.
 - Enable service accounts; disable the standard flow and direct-access grants.
+- Assign `roles` and `kc-admin-api` as default client scopes. Keycloak 26.8.2 requires `kc-admin-api` and its mapped Admin API audience on custom service-account tokens; administrative roles alone are insufficient.
 - Grant read-only `realm-management` roles: `view-clients`, `query-clients`, `view-users`, `query-users`, `query-groups`, and `view-realm`. These cover client metadata, user group membership, group mappings, and composite-role expansion. No write roles or `realm-admin` are needed. A fine-grained administrative policy can narrow this further.
 - Configure its secret as `KEYCLOAK_ADMIN_CLIENT_SECRET`.
 
@@ -132,3 +133,11 @@ The app checks for new data on focus and every five minutes. **Refresh apps** ex
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+## Troubleshooting login
+
+If Keycloak accepts your login but the callback returns `Sign-in failed`, check the dashboard's logs. Callback failures log only a bounded error code and, when applicable, a standard claim name. Tokens, authorization codes, callback query strings, and raw provider errors are not logged.
+
+`ERR_JWT_CLAIM_VALIDATION_FAILED` with `claim: sub` indicates a missing or invalid access-token subject. Confirm that the interactive client's **default** scopes include `basic`, then start a fresh login at `/auth/login`. Adding the scope does not require rebuilding or restarting the dashboard. Do not remove subject validation to work around the configuration error.
+
+If catalogue requests return 401 even though the service account has its read-only roles, check that its default scopes include `kc-admin-api`. Keycloak 26.8.2 enforces the Admin API audience and scope. This scope belongs on the catalogue client, not the interactive dashboard client.

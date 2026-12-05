@@ -16,6 +16,22 @@ export interface Dependencies {
   admin: Pick<KeycloakAdmin, "catalogue" | "userGroups">;
   sessions?: Sessions;
 }
+// Allow only bounded diagnostic identifiers. Never log the provider's raw error,
+// message, cause, token response, callback URL, authorization code, or cookies.
+function loginFailureDetails(error: unknown): { code: string; claim?: string } {
+  const details = error instanceof Error ? (error as Error & { code?: unknown; claim?: unknown }) : null;
+  const code =
+    typeof details?.code === "string" && /^[A-Z][A-Z0-9_]{0,80}$/.test(details.code)
+      ? details.code
+      : "LOGIN_FAILED";
+  const allowedClaims = new Set(["sub", "exp", "iat", "azp", "iss", "aud", "nonce", "auth_time"]);
+  return {
+    code,
+    ...(typeof details?.claim === "string" && allowedClaims.has(details.claim)
+      ? { claim: details.claim }
+      : {}),
+  };
+}
 export async function createApp(config: Config, deps: Dependencies) {
   const app = Fastify({
     trustProxy: config.trustProxy,
@@ -76,7 +92,8 @@ export async function createApp(config: Config, deps: Dependencies) {
         const id = sessions.create(identity);
         reply.setCookie(sessionCookie, id, { ...cookieOptions, maxAge: config.sessionMs / 1000 });
         return reply.redirect("/");
-      } catch {
+      } catch (error) {
+        request.log.warn(loginFailureDetails(error), "OIDC callback validation failed");
         return reply.code(400).send({ error: "Sign-in failed. Please start a new login." });
       }
     },
