@@ -78,7 +78,7 @@ beforeAll(async () => {
         clientId: "modelhub",
         name: "ModelHub",
         baseUrl: "https://models.example.test",
-        attributes: {},
+        attributes: { "dashboard.enabled": "true" },
       },
     ];
   });

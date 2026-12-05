@@ -68,23 +68,34 @@ export function visibleApps(
         pattern.lastIndex = 0;
         return role.length > 0 && pattern.test(role);
       });
-      if (!matched.length || client.enabled === false || !client.baseUrl?.trim()) return [];
+      if (
+        client.attributes?.["dashboard.enabled"] !== "true" ||
+        !matched.length ||
+        client.enabled === false ||
+        !client.baseUrl?.trim()
+      )
+        return [];
       const root = safeUrl(client.rootUrl?.replaceAll("${authBaseUrl}", issuerBase), issuerBase + "/");
       const url = safeUrl(client.baseUrl.replaceAll("${authBaseUrl}", issuerBase), root ?? issuerBase + "/");
       if (!url) return [];
-      const categories = [
-        ...new Set(
-          catalogue.groups
-            .filter(
-              (group) =>
-                memberships.has(group.id) &&
-                group.roles.some(
-                  (role) => role.clientRole && role.containerId === client.id && matched.includes(role.name),
-                ),
-            )
-            .map((group) => titleCase(group.name)),
-        ),
-      ].sort();
+      const grantsClientRole = (group: GroupInfo, roleNames?: string[]) =>
+        group.roles.some((role) => {
+          pattern.lastIndex = 0;
+          return (
+            role.clientRole &&
+            role.containerId === client.id &&
+            (roleNames ? roleNames.includes(role.name) : role.name.length > 0 && pattern.test(role.name))
+          );
+        });
+      // A primary group controls presentation only; visibility still requires the user's role.
+      const primaryPath = client.attributes?.["dashboard.primary-group"]?.trim();
+      const primary = primaryPath
+        ? catalogue.groups.find((group) => group.path === primaryPath && grantsClientRole(group))
+        : undefined;
+      const granting = catalogue.groups
+        .filter((group) => memberships.has(group.id) && grantsClientRole(group, matched))
+        .sort((a, b) => a.path.localeCompare(b.path));
+      const category = primary ?? granting[0];
       return [
         {
           id: client.clientId,
@@ -92,7 +103,7 @@ export function visibleApps(
           description: client.description?.trim() ?? "",
           url,
           icon: safeUrl(client.attributes?.["dashboard.icon"], url),
-          categories: categories.length ? categories : ["Other"],
+          categories: [category ? titleCase(category.name) : "Other"],
         },
       ];
     })
