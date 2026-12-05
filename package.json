@@ -1,0 +1,21 @@
+{
+  "name": "keycloak-dashboard",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @keycloak-dashboard/server dev",
+    "dev:web": "pnpm --filter @keycloak-dashboard/web dev",
+    "build": "pnpm --filter @keycloak-dashboard/shared build && pnpm --filter @keycloak-dashboard/server build && pnpm --filter @keycloak-dashboard/web build",
+    "test": "pnpm --filter @keycloak-dashboard/shared build && pnpm --filter @keycloak-dashboard/server test",
+    "lint": "pnpm --filter @keycloak-dashboard/shared build && pnpm -r lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6",
+    "@playwright/test": "^1.62.1"
+  }
+}

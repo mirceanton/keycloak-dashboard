@@ -1,0 +1,14 @@
+---
+services:
+  dashboard:
+    build: .
+    image: ghcr.io/mirceanton/keycloak-dashboard:local
+    ports:
+      - "127.0.0.1:4000:4000"
+    env_file: .env
+    environment:
+      NODE_ENV: production
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
