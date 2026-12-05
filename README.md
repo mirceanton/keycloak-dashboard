@@ -141,3 +141,9 @@ If Keycloak accepts your login but the callback returns `Sign-in failed`, check 
 `ERR_JWT_CLAIM_VALIDATION_FAILED` with `claim: sub` indicates a missing or invalid access-token subject. Confirm that the interactive client's **default** scopes include `basic`, then start a fresh login at `/auth/login`. Adding the scope does not require rebuilding or restarting the dashboard. Do not remove subject validation to work around the configuration error.
 
 If catalogue requests return 401 even though the service account has its read-only roles, check that its default scopes include `kc-admin-api`. Keycloak 26.8.2 enforces the Admin API audience and scope. This scope belongs on the catalogue client, not the interactive dashboard client.
+
+### Cached pages after replacing another dashboard
+
+For a one-time reset, open `/reset-cache` in the affected browser profile. It clears this origin's HTTP cache, offline/service-worker storage, and saved site preferences, then returns to the dashboard. Login cookies are retained. The response uses `Clear-Site-Data`, which requires a secure context and browser support; a legacy worker that intercepts every navigation may still require manually clearing the site's data in browser settings.
+
+HTML responses are never stored. Fingerprinted build assets can be cached for a year; unversioned assets must be revalidated. Normal page loads do not clear browser storage or cookies.
