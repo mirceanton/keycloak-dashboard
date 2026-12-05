@@ -38,6 +38,13 @@ it("never stores HTML, caches only fingerprinted assets, and limits storage clea
       "public, max-age=31536000, immutable",
     );
     expect((await app.inject("/favicon.svg")).headers["cache-control"]).toBe("no-cache");
+    const worker = await app.inject("/sw.js");
+    expect(worker.statusCode).toBe(200);
+    expect(worker.headers["content-type"]).toContain("application/javascript");
+    expect(worker.headers["cache-control"]).toBe("no-store");
+    expect(worker.headers["service-worker-allowed"]).toBe("/");
+    expect(worker.headers["clear-site-data"]).toBe('"cache"');
+    expect(worker.headers["set-cookie"]).toBeUndefined();
     const reset = await app.inject("/reset-cache");
     expect(reset.statusCode).toBe(200);
     expect(reset.headers["cache-control"]).toBe("no-store");

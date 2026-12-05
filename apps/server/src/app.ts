@@ -11,6 +11,7 @@ import { AuthenticationError } from "./identity.js";
 import { Sessions } from "./sessions.js";
 import type { KeycloakAdmin } from "./keycloak.js";
 import { visibleApps } from "./catalogue.js";
+import { retiredHomerWorker } from "./legacy-worker.js";
 export interface Dependencies {
   identity: Identity;
   admin: Pick<KeycloakAdmin, "catalogue" | "userGroups">;
@@ -141,6 +142,16 @@ export async function createApp(config: Config, deps: Dependencies) {
     request.log.error({ route: request.routeOptions.url }, "Upstream request failed");
     return reply.code(503).send({ error: "Your apps are temporarily unavailable. Please try again." });
   });
+  // Browser worker updates fetch this original URL even when Homer serves a cached page.
+  app.get("/sw.js", async (_request, reply) =>
+    reply
+      .header("cache-control", "no-store")
+      .header("service-worker-allowed", "/")
+      // Clear only the HTTP cache, avoiding a stale HTML entry after worker removal.
+      .header("clear-site-data", '"cache"')
+      .type("application/javascript; charset=utf-8")
+      .send(retiredHomerWorker),
+  );
   // An old dashboard service worker can keep serving its own cached homepage.
   // Use a distinct, uncached navigation to retire it without clearing login cookies.
   app.get("/reset-cache", async (_request, reply) =>

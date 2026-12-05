@@ -144,8 +144,10 @@ If catalogue requests return 401 even though the service account has its read-on
 
 ### Cached pages after replacing another dashboard
 
+The server retains Homer's original `/sw.js` URL as a self-removing migration worker. When a returning browser checks for an update, the replacement activates immediately, removes Workbox precache/runtime caches belonging to that root scope, unregisters itself, and reloads homepage tabs with a cache-busting URL. It has no fetch handler and is never registered by the new dashboard. Cookies, preferences, IndexedDB, and unrelated Cache Storage entries are preserved. Only the HTTP cache is cleared by the worker response; login/callback tabs are not reloaded. Browser update timing varies, so recovery may require another visit rather than happening instantly.
+
 For immediate recovery before deploying this fix, force reload (Cmd+Shift+R on macOS, Ctrl+Shift+R on Windows/Linux). If the old page persists, clear stored site data for this dashboard origin in the browser settings and reopen it.
 
-For a one-time reset after deploying this fix, open `/reset-cache` in the affected browser profile. It clears this origin's HTTP cache, offline/service-worker storage, and saved site preferences, then returns to the dashboard. Login cookies are retained. The response uses `Clear-Site-Data`, which requires a secure context and browser support; a legacy worker that intercepts every navigation may still require manually clearing the site's data in browser settings.
+For a manual fallback after deploying this fix, open `/reset-cache` in the affected browser profile. It clears this origin's HTTP cache, offline/service-worker storage, and saved site preferences, then returns to the dashboard. Login cookies are retained. The response uses `Clear-Site-Data`, which requires a secure context and browser support; a legacy worker that intercepts every navigation may still require manually clearing the site's data in browser settings.
 
 HTML responses are never stored. Fingerprinted build assets can be cached for a year; unversioned assets must be revalidated. Normal page loads do not clear browser storage or cookies.
