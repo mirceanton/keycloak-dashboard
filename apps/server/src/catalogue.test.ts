@@ -95,7 +95,7 @@ describe("app discovery", () => {
     expect(apps.every((a) => a.categories[0] === "Other")).toBe(true);
     expect(apps[1]?.url).toBe("https://tools.test/tool");
   });
-  it("chooses one granting category deterministically and title-cases group names", () => {
+  it("keeps multiple applicable categories and title-cases group names", () => {
     const copy = structuredClone(catalogue);
     copy.groups.push({
       id: "home",
@@ -110,43 +110,7 @@ describe("app discovery", () => {
       /.+/,
       "https://id.test",
     );
-    expect(apps[0]?.categories).toEqual(["Home Automation"]);
-  });
-  it("uses the primary group for Miru even with multiple grants or a direct role", () => {
-    const copy: Catalogue = {
-      updatedAt: catalogue.updatedAt,
-      clients: [
-        {
-          id: "miru-id",
-          clientId: "miru",
-          baseUrl: "https://miru.test",
-          attributes: { "dashboard.enabled": "true", "dashboard.primary-group": "/media" },
-        },
-      ],
-      groups: ["miru-admins", "media"].map((name) => ({
-        id: name,
-        name,
-        path: `/${name}`,
-        roles: [{ id: "access", name: "access", clientRole: true, containerId: "miru-id" }],
-      })),
-    };
-    for (const memberships of [["miru-admins", "media"], ["miru-admins"], []]) {
-      const apps = visibleApps(copy, { miru: { roles: ["access"] } }, memberships, /.+/, "https://id.test");
-      expect(apps).toHaveLength(1);
-      expect(apps[0]?.categories).toEqual(["Media"]);
-    }
-    expect(visibleApps(copy, {}, ["media"], /.+/, "https://id.test")).toEqual([]);
-  });
-  it("falls back when the primary group is missing or does not grant a matching client role", () => {
-    const copy = structuredClone(catalogue);
-    copy.groups.push({ id: "empty", name: "empty", path: "/empty", roles: [] });
-    for (const path of ["/missing", "/empty"]) {
-      copy.clients[0]!.attributes!["dashboard.primary-group"] = path;
-      expect(
-        visibleApps(copy, { modelhub: { roles: ["readonly"] } }, ["maker"], /.+/, "https://id.test")[0]
-          ?.categories,
-      ).toEqual(["Maker"]);
-    }
+    expect(apps[0]?.categories).toEqual(["Home Automation", "Maker"]);
   });
   it("rejects credential-bearing links and executable icon schemes", () => {
     expect(safeUrl("https://secret:password@app.test")).toBeNull();

@@ -4,7 +4,7 @@ A personal app launcher built from your Keycloak clients and permissions. Sign i
 
 - **No separate app catalogue.** A client appears when it has `dashboard.enabled=true`, a usable `baseUrl`, and the user has a matching role on that client. Disabled Keycloak clients remain hidden.
 - **Flexible role matching.** `APP_ROLE_REGEX=.+` accepts any non-empty client role. Use `^access$` for an explicit access-role convention.
-- **Categories from groups.** `home-automation` becomes **Home Automation**. Nested memberships inherit parent groups' mappings; composite roles are expanded. Each app appears once. Set `dashboard.primary-group` to an exact granting group path (for example `/media`) to choose its collection, including for direct role grants. Otherwise the first user granting group by path is used, or **Other** if there is none.
+- **Categories from groups.** `home-automation` becomes **Home Automation**. Nested memberships inherit parent groups' mappings; composite roles are expanded. An app appears in each applicable collection. Direct role assignments without a granting group appear in **Other**.
 - **Optional icons.** Set `dashboard.icon` on the Keycloak client to an HTTP(S) image URL or a path relative to the app URL. Missing or broken icons fall back to initials. Icons load in the browser without a backend image proxy.
 - Search, category navigation, dark/light themes, keyboard search (`/`), and mobile layouts.
 
@@ -44,17 +44,16 @@ The catalogue reader enumerates clients and group-to-role mappings. It separatel
 
 Opt each app client in explicitly. Populate each client with:
 
-| Field                               | Use                                                                                     |
-| ----------------------------------- | --------------------------------------------------------------------------------------- |
-| Client ID                           | Matches the user's `resource_access` entry                                              |
-| Name                                | Card title; falls back to Client ID                                                     |
-| Home URL (`baseUrl`)                | Link to open; a relative URL resolves against Root URL, or the public Keycloak base URL |
-| Description                         | Optional card description                                                               |
-| `dashboard.enabled` attribute       | Required exact string `true`; missing or other values hide the client                   |
-| `dashboard.primary-group` attribute | Optional exact Keycloak group path used as the primary collection                       |
-| `dashboard.icon` attribute          | Optional image URL                                                                      |
+| Field                         | Use                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| Client ID                     | Matches the user's `resource_access` entry                                              |
+| Name                          | Card title; falls back to Client ID                                                     |
+| Home URL (`baseUrl`)          | Link to open; a relative URL resolves against Root URL, or the public Keycloak base URL |
+| Description                   | Optional card description                                                               |
+| `dashboard.enabled` attribute | Required exact string `true`; missing or other values hide the client                   |
+| `dashboard.icon` attribute    | Optional image URL                                                                      |
 
-Only HTTP(S) links without embedded credentials are accepted. Keycloak's `${authBaseUrl}` placeholder is resolved against the public issuer's base URL. Built-in clients remain hidden unless explicitly opted in. The primary group must exist and grant a client role matching `APP_ROLE_REGEX`; invalid overrides fall back to the automatic category. A primary group never grants access or changes user membership.
+Only HTTP(S) links without embedded credentials are accepted. Keycloak's `${authBaseUrl}` placeholder is resolved against the public issuer's base URL. Built-in clients remain hidden unless explicitly opted in.
 
 **Upgrade note:** set `dashboard.enabled=true` on your intended app clients before deploying this version; clients without the attribute will disappear.
 
