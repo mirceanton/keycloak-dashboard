@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { visibleApps, safeUrl, type Catalogue } from "./catalogue.js";
+const catalogue: Catalogue = {
+  updatedAt: "2026-12-05",
+  clients: [
+    {
+      id: "model",
+      clientId: "modelhub",
+      name: "ModelHub",
+      baseUrl: "https://models.test",
+      attributes: { "dashboard.icon": "/icon.svg" },
+    },
+    { id: "tool", clientId: "tool", baseUrl: "/tool", rootUrl: "https://tools.test" },
+    { id: "bad", clientId: "bad", baseUrl: "javascript:alert(1)" },
+    { id: "internal", clientId: "internal" },
+    { id: "disabled", clientId: "disabled", baseUrl: "https://disabled.test", enabled: false },
+  ],
+  groups: [
+    {
+      id: "maker",
+      name: "maker",
+      path: "/maker",
+      roles: [{ id: "ro", name: "readonly", clientRole: true, containerId: "model" }],
+    },
+    { id: "child", name: "child", path: "/maker/child", parentId: "maker", roles: [] },
+    {
+      id: "unrelated",
+      name: "not-your-group",
+      path: "/unrelated",
+      roles: [{ id: "ro", name: "readonly", clientRole: true, containerId: "model" }],
+    },
+  ],
+};
+describe("app discovery", () => {
+  it("includes any matching role, derives the granting parent group, and resolves icons", () => {
+    const apps = visibleApps(
+      catalogue,
+      { modelhub: { roles: ["readonly", "admin"] } },
+      ["child"],
+      /.+/,
+      "https://id.test",
+    );
+    expect(apps).toEqual([
+      {
+        id: "modelhub",
+        name: "ModelHub",
+        description: "",
+        url: "https://models.test/",
+        icon: "https://models.test/icon.svg",
+        categories: ["Maker"],
+      },
+    ]);
+  });
+  it("supports strict matching and never shows roles from a different client", () => {
+    expect(
+      visibleApps(
+        catalogue,
+        { modelhub: { roles: ["readonly"] }, wrong: { roles: ["access"] } },
+        ["maker"],
+        /^access$/,
+        "https://id.test",
+      ),
+    ).toEqual([]);
+  });
+  it("drops unsafe, disabled, missing-URL and role-free clients; handles direct assignments", () => {
+    const roles = Object.fromEntries(catalogue.clients.map((c) => [c.clientId, { roles: ["editor"] }]));
+    const apps = visibleApps(catalogue, roles, [], /.+/, "https://id.test");
+    expect(apps.map((a) => a.id)).toEqual(["modelhub", "tool"]);
+    expect(apps.every((a) => a.categories[0] === "Other")).toBe(true);
+    expect(apps[1]?.url).toBe("https://tools.test/tool");
+  });
+  it("keeps multiple applicable categories and title-cases group names", () => {
+    const copy = structuredClone(catalogue);
+    copy.groups.push({
+      id: "home",
+      name: "home-automation",
+      path: "/home-automation",
+      roles: copy.groups[0]!.roles,
+    });
+    const apps = visibleApps(
+      copy,
+      { modelhub: { roles: ["readonly"] } },
+      ["maker", "home"],
+      /.+/,
+      "https://id.test",
+    );
+    expect(apps[0]?.categories).toEqual(["Home Automation", "Maker"]);
+  });
+  it("rejects credential-bearing links and executable icon schemes", () => {
+    expect(safeUrl("https://secret:password@app.test")).toBeNull();
+    expect(safeUrl("data:image/svg+xml,...")).toBeNull();
+    expect(safeUrl("javascript:alert(1)")).toBeNull();
+    expect(safeUrl("https://app.test/path")).toBe("https://app.test/path");
+  });
+});

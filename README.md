@@ -1,1 +1,130 @@
 # keycloak-dashboard
+
+A personal app launcher built from your Keycloak clients and permissions. Sign in once, then see the apps you can access, grouped by the groups granting that access.
+
+- **No separate app catalogue.** An enabled client appears when it has a usable `baseUrl` and the user has a matching role on that client.
+- **Flexible role matching.** `APP_ROLE_REGEX=.+` accepts any non-empty client role. Use `^access$` for an explicit access-role convention.
+- **Categories from groups.** `home-automation` becomes **Home Automation**. Nested memberships inherit parent groups' mappings; composite roles are expanded. An app appears in each applicable collection. Direct role assignments without a granting group appear in **Other**.
+- **Optional icons.** Set `dashboard.icon` on the Keycloak client to an HTTP(S) image URL or a path relative to the app URL. Missing or broken icons fall back to initials. Icons load in the browser without a backend image proxy.
+- Search, category navigation, dark/light themes, keyboard search (`/`), and mobile layouts.
+
+![Dashboard preview with example apps](docs/screenshots/dashboard.png)
+
+OIDC handles sign-in. Automatic discovery specifically uses the Keycloak Admin API; another OIDC provider alone cannot supply this catalogue.
+
+## Keycloak setup
+
+Create two confidential OpenID Connect clients in the same realm.
+
+### 1. Interactive dashboard client
+
+- Client ID: `keycloak-dashboard`.
+- Enable the standard authorization-code flow; disable direct-access grants and service accounts.
+- Register the exact redirect URI `https://dashboard.example.com/auth/callback` and post-logout redirect URI `https://dashboard.example.com/`.
+- For local development, use `http://localhost:5173/auth/callback` and `http://localhost:5173/` instead.
+- Assign `profile`, `email`, and `roles` as default client scopes.
+- Allow the dashboard's role scope to include all app roles it needs to discover. **Full scope allowed** is the simplest initial configuration. If it is disabled, explicitly allow the relevant roles instead. The standard client-role mapper must include `resource_access` in the access token.
+- Configure the client secret as `OIDC_CLIENT_SECRET`.
+
+The dashboard validates OIDC state, nonce, and PKCE. It also checks the access token signature, issuer, expiry, subject, and authorized party before using its roles. Roles are read from `resource_access.<clientId>.roles`, not inferred from previously visited client sessions.
+
+### 2. Catalogue service-account client
+
+- Client ID: `keycloak-dashboard-catalogue`.
+- Enable service accounts; disable the standard flow and direct-access grants.
+- Grant read-only `realm-management` roles: `view-clients`, `query-clients`, `view-users`, `query-users`, `query-groups`, and `view-realm`. These cover client metadata, user group membership, group mappings, and composite-role expansion. No write roles or `realm-admin` are needed. A fine-grained administrative policy can narrow this further.
+- Configure its secret as `KEYCLOAK_ADMIN_CLIENT_SECRET`.
+
+`KEYCLOAK_ADMIN_URL` is the Keycloak server base URL, such as `https://keycloak-admin.example.com`, including `/auth` if your installation uses that prefix. Do not append `/admin/realms/...`. It may differ from the public issuer host: useful when the public auth proxy blocks administrative routes. Token requests use the public issuer's discovered token endpoint; catalogue requests use this Admin API base URL.
+
+The catalogue reader enumerates clients and group-to-role mappings. It separately reads the signed-in user's group IDs, so similarly named groups or memberships are not guessed from a display-name claim.
+
+### App clients
+
+No dashboard opt-in or category attributes are required. Populate each client with:
+
+| Field                      | Use                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| Client ID                  | Matches the user's `resource_access` entry                                              |
+| Name                       | Card title; falls back to Client ID                                                     |
+| Home URL (`baseUrl`)       | Link to open; a relative URL resolves against Root URL, or the public Keycloak base URL |
+| Description                | Optional card description                                                               |
+| `dashboard.icon` attribute | Optional image URL                                                                      |
+
+Only HTTP(S) links without embedded credentials are accepted. Keycloak's `${authBaseUrl}` placeholder is resolved against the public issuer's base URL. Built-in clients are included too if they meet the same URL and role rules.
+
+A client role is a discovery convention: showing a card does not enforce authorization inside the app. Existing gateway and native app authentication remain responsible for access enforcement.
+
+## Local development
+
+The repository follows ModelHub's conventions: mise, pnpm workspaces, TypeScript, Fastify, React/Vite, Vitest, pinned GitHub Actions, and release-driven GHCR publishing.
+
+```sh
+mise trust
+mise install
+mise exec -- pnpm install --frozen-lockfile
+cp .env.example .env
+# Fill in the issuer, clients, and secrets in .env.
+mise exec -- pnpm dev:server
+# In another terminal:
+mise exec -- pnpm dev:web
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` and `/auth` to the server on port 4000, keeping cookies and callback URLs on one browser origin. Authentication is always required; there is no production or development auth bypass.
+
+```sh
+mise exec -- pnpm lint
+mise exec -- pnpm format:check
+mise exec -- pnpm test
+mise exec -- pnpm build
+mise exec -- pnpm exec playwright install chromium
+mise exec -- pnpm test:e2e
+mise exec -- actionlint
+```
+
+Backend tests run a local signed OIDC provider and exercise the real login/code exchange, Admin API reader, session refresh, role filtering, and logout. UI tests intercept API responses and run against desktop and mobile Chromium. They need no real Keycloak credentials.
+
+## Configuration
+
+| Variable                                                    | Default            | Description                                                                                           |
+| ----------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `APP_URL`                                                   | required           | External browser origin, without a path; determines callbacks, CSRF origin checks, and secure cookies |
+| `APP_TITLE`                                                 | `Your apps`        | Browser title                                                                                         |
+| `APP_ROLE_REGEX`                                            | `.+`               | JavaScript regular expression without delimiters or flags, matched against each role name             |
+| `OIDC_ISSUER_URL`                                           | required           | Exact realm issuer ending in `/realms/<realm>`                                                        |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`                     | required           | Interactive client credentials                                                                        |
+| `KEYCLOAK_ADMIN_URL`                                        | required           | Admin API server base URL                                                                             |
+| `KEYCLOAK_ADMIN_CLIENT_ID` / `KEYCLOAK_ADMIN_CLIENT_SECRET` | required           | Read-only catalogue service account                                                                   |
+| `CATALOGUE_CACHE_SECONDS`                                   | `300`              | Client/group catalogue cache duration                                                                 |
+| `SESSION_MAX_SECONDS`                                       | `28800`            | Absolute local session lifetime (8 hours); Keycloak can expire it sooner                              |
+| `PORT` / `HOST`                                             | `4000` / `0.0.0.0` | Server listener                                                                                       |
+| `TRUST_PROXY`                                               | `false`            | Trust forwarded client IPs; enable only behind a trusted proxy with direct access restricted          |
+| `STATIC_WEB_DIR`                                            | unset              | Built frontend directory; configured by the container                                                 |
+| `NODE_ENV`                                                  | `development`      | Use `production` for deployment, enforcing HTTPS service URLs                                         |
+
+## Container deployment
+
+```sh
+docker build -t keycloak-dashboard .
+# Set NODE_ENV=production and APP_URL to the external HTTPS origin in .env.
+docker compose up -d
+```
+
+The production image runs as a non-root user and serves both frontend and API on port 4000. Terminate HTTPS at your reverse proxy. The health endpoint is `GET /healthz`. No writable volume is needed; the compose example uses a read-only filesystem.
+
+Sessions and refresh tokens live in server memory, behind a random HttpOnly, SameSite=Lax session cookie. Use **one replica** initially. Restarting the process signs users out; their Keycloak SSO session can sign them back in. Shared session storage would be needed before horizontal scaling.
+
+The browser never receives OIDC access/refresh tokens, catalogue credentials, or the unfiltered catalogue. Session and app API responses use `Cache-Control: no-store`; cross-origin state-changing requests are rejected. Logout ends the local session and uses Keycloak's RP-initiated logout when available.
+
+The app checks for new data on focus and every five minutes. **Refresh apps** explicitly refreshes the user's token and the catalogue. Normal requests refresh the token near expiry. Role removals become visible on token refresh; local logout is immediate.
+
+## CI and releases
+
+- Pull requests run type/lint checks, formatting, actionlint, backend tests, desktop/mobile browser tests, and an amd64/arm64 container build.
+- The daily/manual release workflow follows ModelHub's `mirceanton/action-semver-release` setup. Configure repository or organization secrets `BOT_APP_ID` and `BOT_APP_PRIVATE_KEY` for the release GitHub App, with contents write permission on this repository.
+- Published releases build `ghcr.io/mirceanton/keycloak-dashboard:<tag>` and `:latest` using `GITHUB_TOKEN` package-write permission. Creating releases with the App token allows the Docker workflow to receive release events.
+- Renovate inherits `mirceanton/renovate-config`.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
