@@ -359,7 +359,17 @@ function Dashboard() {
             {categories.map((category) => {
               const items = filtered.filter((app) => app.categories.includes(category));
               return (
-                <section className="collection" key={category} aria-label={category}>
+                <section
+                  className="collection"
+                  key={category}
+                  aria-label={category}
+                  style={
+                    {
+                      "--desired-columns": Math.ceil(items.length / (session.maxCardsPerColumn ?? 4)),
+                      "--item-count": items.length,
+                    } as React.CSSProperties
+                  }
+                >
                   <div className="section-heading">
                     <FolderOpen size={21} aria-hidden="true" />
                     <h2>{category}</h2>

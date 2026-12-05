@@ -93,6 +93,7 @@ beforeAll(async () => {
   const config = loadConfig({
     NODE_ENV: "test",
     APP_TITLE: "Anton Home",
+    APP_MAX_CARDS_PER_COLUMN: "3",
     APP_SUBTITLE: "Your homelab, together.",
     APP_ICON: "/custom-logo.svg",
     APP_URL: "http://dashboard.test",
@@ -196,6 +197,7 @@ it("exposes only public runtime branding before authentication", async () => {
   const result = await app.inject("/api/session");
   expect(result.json()).toEqual({
     user: null,
+    maxCardsPerColumn: 3,
     title: "Anton Home",
     subtitle: "Your homelab, together.",
     icon: "/custom-logo.svg",

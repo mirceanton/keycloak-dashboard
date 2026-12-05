@@ -23,6 +23,7 @@ const schema = z.object({
         return false;
       }
     }, "APP_ICON must be an HTTP(S) URL or a root-relative image path"),
+  APP_MAX_CARDS_PER_COLUMN: z.coerce.number().int().min(1).max(50).default(4),
   APP_ROLE_REGEX: z.string().min(1).default(".+"),
   OIDC_ISSUER_URL: z.url(),
   OIDC_CLIENT_ID: z.string().min(1),
@@ -60,6 +61,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     title: v.APP_TITLE,
     subtitle: v.APP_SUBTITLE,
     icon: v.APP_ICON,
+    maxCardsPerColumn: v.APP_MAX_CARDS_PER_COLUMN,
     rolePattern: new RegExp(v.APP_ROLE_REGEX),
     issuer,
     issuerBase: match[1],

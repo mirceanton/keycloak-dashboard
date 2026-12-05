@@ -117,3 +117,71 @@ test("applies runtime branding before and after sign-in", async ({ page }) => {
   await expect(page.locator(".brand-light")).toHaveText(branding.subtitle);
   await expect(page.locator(".brand-mark img")).toHaveAttribute("src", branding.icon);
 });
+
+for (const limit of [4, 3]) {
+  test(`spans large categories with at most ${limit} cards per column when space permits`, async ({
+    page,
+  }) => {
+    const largeApps = [
+      ...Array.from({ length: 8 }, (_, i) => ({
+        ...apps[0]!,
+        id: `media-${i}`,
+        name: `Media ${i + 1}`,
+        categories: ["Media"],
+      })),
+      ...Array.from({ length: 11 }, (_, i) => ({
+        ...apps[0]!,
+        id: `tools-${i}`,
+        name: `Tools ${i + 1}`,
+        categories: ["Tools"],
+      })),
+    ];
+    await page.route("**/api/session", (route) =>
+      route.fulfill({
+        json: {
+          title: "Homelab",
+          subtitle: "dashboard",
+          icon: "/favicon.svg",
+          maxCardsPerColumn: limit,
+          user: { name: "Mircea", email: null },
+        },
+      }),
+    );
+    await page.route("**/api/apps", (route) =>
+      route.fulfill({ json: { apps: largeApps, updatedAt: "test" } }),
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/");
+    const media = page.getByRole("region", { name: "Media", exact: true });
+    const tools = page.getByRole("region", { name: "Tools", exact: true });
+    const geometry = (section: import("@playwright/test").Locator) =>
+      section.locator(".app-card").evaluateAll((cards) => ({
+        columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().x))).size,
+        rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().y))).size,
+      }));
+    await expect(tools.getByRole("link")).toHaveCount(11);
+    expect(await geometry(media)).toEqual({
+      columns: Math.ceil(8 / limit),
+      rows: Math.ceil(8 / Math.ceil(8 / limit)),
+    });
+    expect(await geometry(tools)).toEqual({
+      columns: Math.ceil(11 / limit),
+      rows: Math.ceil(11 / Math.ceil(11 / limit)),
+    });
+    await expect(tools.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(tools.getByRole("heading", { level: 3 })).toHaveText(
+      Array.from({ length: 11 }, (_, i) => `Tools ${i + 1}`),
+    );
+    await page.getByRole("button", { name: "Row layout" }).click();
+    expect(await geometry(tools)).toEqual({ columns: 5, rows: 3 });
+    await page.getByRole("button", { name: "Column layout" }).click();
+    await page.getByRole("textbox", { name: "Search apps" }).fill("Tools 11");
+    await expect(tools.getByRole("link")).toHaveCount(1);
+    expect(await geometry(tools)).toEqual({ columns: 1, rows: 1 });
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await geometry(tools)).toEqual({ columns: 1, rows: 11 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(tools.getByRole("link")).toHaveCount(11);
+  });
+}
