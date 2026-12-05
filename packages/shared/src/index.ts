@@ -11,6 +11,7 @@ export interface PublicUser {
   email: string | null;
 }
 export interface SessionResponse {
+  maxCardsPerColumn: number;
   user: PublicUser | null;
   title: string;
   subtitle: string;
