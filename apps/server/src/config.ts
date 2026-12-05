@@ -4,7 +4,25 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   HOST: z.string().default("0.0.0.0"),
   APP_URL: z.url(),
-  APP_TITLE: z.string().min(1).default("Your apps"),
+  APP_TITLE: z.string().trim().min(1).default("Your apps"),
+  APP_SUBTITLE: z.string().default("Everything you need, together in one place."),
+  APP_ICON: z
+    .string()
+    .trim()
+    .default("/favicon.svg")
+    .refine((value) => {
+      try {
+        const url = new URL(value, "https://dashboard.invalid");
+        return (
+          (value.startsWith("/") || URL.canParse(value)) &&
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password
+        );
+      } catch {
+        return false;
+      }
+    }, "APP_ICON must be an HTTP(S) URL or a root-relative image path"),
   APP_ROLE_REGEX: z.string().min(1).default(".+"),
   OIDC_ISSUER_URL: z.url(),
   OIDC_CLIENT_ID: z.string().min(1),
@@ -40,6 +58,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     production: v.NODE_ENV === "production",
     appUrl: origin.origin,
     title: v.APP_TITLE,
+    subtitle: v.APP_SUBTITLE,
+    icon: v.APP_ICON,
     rolePattern: new RegExp(v.APP_ROLE_REGEX),
     issuer,
     issuerBase: match[1],

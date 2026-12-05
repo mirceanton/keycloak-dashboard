@@ -13,6 +13,8 @@ export interface PublicUser {
 export interface SessionResponse {
   user: PublicUser | null;
   title: string;
+  subtitle: string;
+  icon: string;
 }
 export interface AppsResponse {
   apps: DashboardApp[];

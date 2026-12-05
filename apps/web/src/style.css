@@ -786,3 +786,37 @@ footer {
     display: inline-flex;
   }
 }
+
+.brand-mark {
+  flex-shrink: 0;
+}
+.brand-mark img {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+}
+.brand-text {
+  min-width: 0;
+}
+.brand-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-light {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 3px;
+}
+.welcome-mark img {
+  width: 45px;
+  height: 45px;
+  object-fit: contain;
+}
+.welcome h1 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

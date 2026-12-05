@@ -86,21 +86,25 @@ Backend tests run a local signed OIDC provider and exercise the real login/code 
 
 ## Configuration
 
-| Variable                                                    | Default            | Description                                                                                           |
-| ----------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `APP_URL`                                                   | required           | External browser origin, without a path; determines callbacks, CSRF origin checks, and secure cookies |
-| `APP_TITLE`                                                 | `Your apps`        | Browser title                                                                                         |
-| `APP_ROLE_REGEX`                                            | `.+`               | JavaScript regular expression without delimiters or flags, matched against each role name             |
-| `OIDC_ISSUER_URL`                                           | required           | Exact realm issuer ending in `/realms/<realm>`                                                        |
-| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`                     | required           | Interactive client credentials                                                                        |
-| `KEYCLOAK_ADMIN_URL`                                        | required           | Admin API server base URL                                                                             |
-| `KEYCLOAK_ADMIN_CLIENT_ID` / `KEYCLOAK_ADMIN_CLIENT_SECRET` | required           | Read-only catalogue service account                                                                   |
-| `CATALOGUE_CACHE_SECONDS`                                   | `300`              | Client/group catalogue cache duration                                                                 |
-| `SESSION_MAX_SECONDS`                                       | `28800`            | Absolute local session lifetime (8 hours); Keycloak can expire it sooner                              |
-| `PORT` / `HOST`                                             | `4000` / `0.0.0.0` | Server listener                                                                                       |
-| `TRUST_PROXY`                                               | `false`            | Trust forwarded client IPs; enable only behind a trusted proxy with direct access restricted          |
-| `STATIC_WEB_DIR`                                            | unset              | Built frontend directory; configured by the container                                                 |
-| `NODE_ENV`                                                  | `development`      | Use `production` for deployment, enforcing HTTPS service URLs                                         |
+| Variable                                                    | Default                                       | Description                                                                                                   |
+| ----------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`                                                   | required                                      | External browser origin, without a path; determines callbacks, CSRF origin checks, and secure cookies         |
+| `APP_TITLE`                                                 | `Your apps`                                   | Visible app name and browser title                                                                            |
+| `APP_SUBTITLE`                                              | `Everything you need, together in one place.` | Subtitle on the sign-in screen, brand, and workspace; set empty to hide                                       |
+| `APP_ICON`                                                  | `/favicon.svg`                                | App logo and favicon: an HTTP(S) image URL or root-relative path; broken logos fall back to the built-in grid |
+| `APP_ROLE_REGEX`                                            | `.+`                                          | JavaScript regular expression without delimiters or flags, matched against each role name                     |
+| `OIDC_ISSUER_URL`                                           | required                                      | Exact realm issuer ending in `/realms/<realm>`                                                                |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`                     | required                                      | Interactive client credentials                                                                                |
+| `KEYCLOAK_ADMIN_URL`                                        | required                                      | Admin API server base URL                                                                                     |
+| `KEYCLOAK_ADMIN_CLIENT_ID` / `KEYCLOAK_ADMIN_CLIENT_SECRET` | required                                      | Read-only catalogue service account                                                                           |
+| `CATALOGUE_CACHE_SECONDS`                                   | `300`                                         | Client/group catalogue cache duration                                                                         |
+| `SESSION_MAX_SECONDS`                                       | `28800`                                       | Absolute local session lifetime (8 hours); Keycloak can expire it sooner                                      |
+| `PORT` / `HOST`                                             | `4000` / `0.0.0.0`                            | Server listener                                                                                               |
+| `TRUST_PROXY`                                               | `false`                                       | Trust forwarded client IPs; enable only behind a trusted proxy with direct access restricted                  |
+| `STATIC_WEB_DIR`                                            | unset                                         | Built frontend directory; configured by the container                                                         |
+| `NODE_ENV`                                                  | `development`                                 | Use `production` for deployment, enforcing HTTPS service URLs                                                 |
+
+Branding is read at server startup and sent to the browser at runtime, including before sign-in. Changing these variables requires a restart, not an image rebuild. External icons are fetched directly by the browser. Root-relative paths must refer to an image served on the dashboard origin.
 
 ## Container deployment
 

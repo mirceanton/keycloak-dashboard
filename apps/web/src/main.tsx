@@ -30,14 +30,30 @@ async function api<T>(url: string, method = "GET"): Promise<T> {
   }
   return (await response.json()) as T;
 }
-function Brand() {
+type Branding = Pick<SessionResponse, "title" | "subtitle" | "icon">;
+const defaultBranding: Branding = {
+  title: "Your apps",
+  subtitle: "Everything you need, together in one place.",
+  icon: "/favicon.svg",
+};
+function BrandIcon({ icon }: { icon: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [icon]);
+  return failed ? (
+    <Grid2X2 size={21} strokeWidth={2.2} />
+  ) : (
+    <img src={icon} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+function Brand({ branding }: { branding: Branding }) {
   return (
-    <a className="brand" href="/" aria-label="Your apps home">
+    <a className="brand" href="/" aria-label={`${branding.title} home`}>
       <span className="brand-mark">
-        <Grid2X2 size={21} strokeWidth={2.2} />
+        <BrandIcon icon={branding.icon} />
       </span>
-      <span>
-        keycloak<span className="brand-light">dashboard</span>
+      <span className="brand-text">
+        <span className="brand-title">{branding.title}</span>
+        {branding.subtitle && <span className="brand-light">{branding.subtitle}</span>}
       </span>
     </a>
   );
@@ -77,6 +93,7 @@ function AppCard({ app }: { app: DashboardApp }) {
 }
 function Dashboard() {
   const [session, setSession] = useState<SessionResponse | null>(null);
+  const branding = session ?? defaultBranding;
   const [data, setData] = useState<AppsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,6 +143,14 @@ function Dashboard() {
       const s = await api<SessionResponse>("/api/session");
       setSession(s);
       document.title = s.title;
+      const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (favicon) {
+        favicon.href = s.icon;
+        favicon.removeAttribute("type");
+      }
+      document
+        .querySelector<HTMLMetaElement>('meta[name="description"]')
+        ?.setAttribute("content", s.subtitle);
       if (s.user) await loadApps();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't connect. Please try again.");
@@ -186,20 +211,16 @@ function Dashboard() {
     return (
       <div className="signed-out">
         <header>
-          <Brand />
+          <Brand branding={branding} />
           {toggle}
         </header>
         <main className="welcome">
           <span className="welcome-mark">
-            <LayoutGrid size={35} />
+            <BrandIcon icon={branding.icon} />
           </span>
           <span className="eyebrow">A PLACE FOR EVERYTHING</span>
-          <h1>
-            Your apps.
-            <br />
-            <span>One place.</span>
-          </h1>
-          <p>All the tools you need, ready when you are.</p>
+          <h1>{branding.title}</h1>
+          {branding.subtitle && <p>{branding.subtitle}</p>}
           {error && (
             <div className="notice" role="alert">
               <CircleAlert size={18} />
@@ -221,7 +242,7 @@ function Dashboard() {
             <ShieldCheck size={14} /> Your own space. Your own apps.
           </span>
         </main>
-        <footer>keycloak-dashboard</footer>
+        <footer>{branding.title}</footer>
       </div>
     );
   const apps = data?.apps ?? [];
@@ -241,7 +262,7 @@ function Dashboard() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Brand />
+        <Brand branding={branding} />
         <div className="workspace-label">WORKSPACE</div>
         <nav aria-label="App categories">
           <button
@@ -303,7 +324,7 @@ function Dashboard() {
               <h1>{activeCategory === "All apps" ? `Hello, ${name}.` : activeCategory}</h1>
               <p>
                 {activeCategory === "All apps"
-                  ? "Everything you need, together in one place."
+                  ? branding.subtitle
                   : "Your tools for " + activeCategory.toLocaleLowerCase() + "."}
               </p>
             </div>
@@ -397,7 +418,7 @@ function Dashboard() {
           <span>
             {filtered.length} {filtered.length === 1 ? "app" : "apps"} in your workspace
           </span>
-          <span>keycloak-dashboard</span>
+          <span>{branding.title}</span>
         </footer>
       </div>
     </div>
