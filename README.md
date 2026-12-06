@@ -1,6 +1,6 @@
 # keycloak-dashboard
 
-A personal app launcher built from your Keycloak clients and permissions. Sign in once, then see the apps you can access, grouped by the groups granting that access.
+A personal app launcher built from your Keycloak clients and permissions. Opening the dashboard redirects signed-out visitors to Keycloak automatically. After sign-in, see the apps you can access, grouped by the groups granting that access. Expired sessions also restart sign-in; service errors show a retry action.
 
 - **No separate app catalogue.** A client appears when it has `dashboard.enabled=true`, a usable `baseUrl`, and the user has a matching role on that client. Disabled Keycloak clients remain hidden.
 - **Flexible role matching.** `APP_ROLE_REGEX=.+` accepts any non-empty client role. Use `^access$` for an explicit access-role convention.

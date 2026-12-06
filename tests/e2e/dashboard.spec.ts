@@ -69,32 +69,16 @@ test("searches grouped apps, switches layouts, falls back from missing icons, an
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
-test("shows refresh errors and an actionable signed-out screen", async ({ page }) => {
+test("shows catalogue refresh errors without restarting sign-in", async ({ page }) => {
   await page.goto("/");
   await page.route("**/api/apps/refresh", (route) =>
     route.fulfill({ status: 503, json: { error: "Your apps are temporarily unavailable." } }),
   );
   await page.getByRole("button", { name: "Refresh apps" }).click();
   await expect(page.getByRole("alert")).toContainText("temporarily unavailable");
-  await page.route("**/api/session", (route) =>
-    route.fulfill({
-      json: {
-        title: "Your apps",
-        subtitle: "Everything you need, together in one place.",
-        icon: "/favicon.svg",
-        user: null,
-      },
-    }),
-  );
-  await page.reload();
-  await expect(page.getByRole("link", { name: "Sign in with Keycloak" })).toHaveAttribute(
-    "href",
-    "/auth/login",
-  );
-  await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveCount(0);
 });
 
-test("applies runtime branding before and after sign-in", async ({ page }) => {
+test("applies runtime branding to the dashboard", async ({ page }) => {
   const branding = { title: "Anton Home", subtitle: "Your homelab, together.", icon: "/custom-logo.svg" };
   await page.route("**/custom-logo.svg", (route) =>
     route.fulfill({
@@ -102,20 +86,75 @@ test("applies runtime branding before and after sign-in", async ({ page }) => {
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="14" fill="blue" /></svg>',
     }),
   );
-  await page.route("**/api/session", (route) => route.fulfill({ json: { ...branding, user: null } }));
-  await page.goto("/");
-  await expect(page).toHaveTitle("Anton Home");
-  await expect(page.getByRole("heading", { name: "Anton Home", exact: true })).toBeVisible();
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/custom-logo.svg");
-  await expect(page.locator(".welcome-mark img")).toHaveAttribute("src", "/custom-logo.svg");
-  await expect(page.locator(".welcome > p")).toHaveText(branding.subtitle);
   await page.route("**/api/session", (route) =>
     route.fulfill({ json: { ...branding, user: { name: "Mircea", email: null } } }),
   );
-  await page.reload();
+  await page.goto("/");
+  await expect(page).toHaveTitle("Anton Home");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/custom-logo.svg");
   await expect(page.getByRole("link", { name: "Anton Home home" })).toBeVisible();
   await expect(page.locator(".brand-light")).toHaveText(branding.subtitle);
   await expect(page.locator(".brand-mark img")).toHaveAttribute("src", branding.icon);
+});
+
+async function mockLogin(page: import("@playwright/test").Page) {
+  let calls = 0;
+  await page.route("**/auth/login", (route) => {
+    calls++;
+    return route.fulfill({ contentType: "text/html", body: "<h1>OIDC sign-in started</h1>" });
+  });
+  return () => calls;
+}
+test("redirects a signed-out visitor to Keycloak once without loading apps", async ({ page }) => {
+  const loginCalls = await mockLogin(page);
+  let appCalls = 0;
+  await page.route("**/api/apps", (route) => {
+    appCalls++;
+    return route.fulfill({ json: { apps: [], updatedAt: "test" } });
+  });
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ json: { title: "Homelab", subtitle: "dashboard", icon: "/favicon.svg", user: null } }),
+  );
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  expect(loginCalls()).toBe(1);
+  expect(appCalls).toBe(0);
+});
+test("restarts sign-in when the app request reports an expired session", async ({ page }) => {
+  const loginCalls = await mockLogin(page);
+  await page.route("**/api/apps", (route) =>
+    route.fulfill({ status: 401, json: { error: "Session expired" } }),
+  );
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  expect(loginCalls()).toBe(1);
+});
+test("restarts sign-in when refreshing an expired session", async ({ page }) => {
+  const loginCalls = await mockLogin(page);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /ModelHub/ })).toBeVisible();
+  await page.route("**/api/apps/refresh", (route) =>
+    route.fulfill({ status: 401, json: { error: "Session expired" } }),
+  );
+  await page.getByRole("button", { name: "Refresh apps" }).click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  expect(loginCalls()).toBe(1);
+});
+test("keeps session-service failures retryable instead of redirecting", async ({ page }) => {
+  const loginCalls = await mockLogin(page);
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ status: 503, json: { error: "Sign-in service unavailable" } }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Sign-in service unavailable");
+  expect(loginCalls()).toBe(0);
+  await page.unroute("**/api/session");
+  await page.route("**/api/session", (route) =>
+    route.fulfill({ json: { title: "Homelab", subtitle: "dashboard", icon: "/favicon.svg", user: null } }),
+  );
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(/\/auth\/login$/);
+  expect(loginCalls()).toBe(1);
 });
 
 for (const limit of [4, 3]) {

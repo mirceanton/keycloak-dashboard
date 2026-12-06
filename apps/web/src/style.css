@@ -523,17 +523,6 @@ footer {
   line-height: 1.6;
   margin-bottom: 25px;
 }
-.eyebrow,
-.login-note {
-  font-size: 10px;
-  color: var(--muted);
-}
-.login-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 22px;
-}
 .signed-out footer {
   margin: 20px 32px;
 }

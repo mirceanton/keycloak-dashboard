@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowUpRight,
   CircleAlert,
   Grid2X2,
   Columns3,
@@ -11,7 +10,6 @@ import {
   Moon,
   RefreshCw,
   Search,
-  ShieldCheck,
   Sun,
   X,
 } from "lucide-react";
@@ -123,6 +121,13 @@ function Dashboard() {
   });
   const search = useRef<HTMLInputElement>(null);
   const loadingRef = useRef(false);
+  const loginStarted = useRef(false);
+  useEffect(() => {
+    if (session && !session.user && !loginStarted.current) {
+      loginStarted.current = true;
+      window.location.replace("/auth/login");
+    }
+  }, [session]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
@@ -230,7 +235,6 @@ function Dashboard() {
           <span className="welcome-mark">
             <BrandIcon icon={branding.icon} />
           </span>
-          <span className="eyebrow">A PLACE FOR EVERYTHING</span>
           <h1>{branding.title}</h1>
           {branding.subtitle && <p>{branding.subtitle}</p>}
           {error && (
@@ -239,20 +243,13 @@ function Dashboard() {
               {error}
             </div>
           )}
-          {session ? (
-            <a className="primary-button" href="/auth/login">
-              Sign in with Keycloak <ArrowUpRight size={17} />
-            </a>
-          ) : error ? (
+          {error ? (
             <button className="primary-button" onClick={() => void loadSession()}>
               Try again
             </button>
           ) : (
-            <p role="status">Connecting…</p>
+            <p role="status">{session ? "Redirecting to Keycloak…" : "Connecting…"}</p>
           )}
-          <span className="login-note">
-            <ShieldCheck size={14} /> Your own space. Your own apps.
-          </span>
         </main>
         <footer>{branding.title}</footer>
       </div>
