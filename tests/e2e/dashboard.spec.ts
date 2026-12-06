@@ -41,11 +41,12 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ json: { apps, updatedAt: "2026-12-05T00:00:00Z" } }),
   );
 });
-test("searches apps, filters categories, falls back from missing icons, and changes theme", async ({
+test("searches grouped apps, switches layouts, falls back from missing icons, and changes theme", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Hello, Mircea." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Maker", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "App categories" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveAttribute(
     "href",
     "https://models.example.test/",
@@ -54,8 +55,13 @@ test("searches apps, filters categories, falls back from missing icons, and chan
   await expect(page.getByRole("link", { name: /SolidCraft/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /ModelHub/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search" }).click();
-  await page.getByRole("button", { name: /Maker/ }).click();
-  await expect(page.getByRole("link", { name: /SearXNG/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Row layout" }).click();
+  await expect(page.locator(".collections")).toHaveClass(/rows/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Row layout" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Column layout" }).click();
+  await expect(page.getByRole("link", { name: /SearXNG/ })).toBeVisible();
+  await page.locator('summary[aria-label="Account menu"]').click();
   await page.getByRole("button", { name: /Switch to .* theme/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", /dark|light/);
   await expect(
@@ -108,6 +114,74 @@ test("applies runtime branding before and after sign-in", async ({ page }) => {
   );
   await page.reload();
   await expect(page.getByRole("link", { name: "Anton Home home" })).toBeVisible();
-  await expect(page.locator(".heading p")).toHaveText(branding.subtitle);
+  await expect(page.locator(".brand-light")).toHaveText(branding.subtitle);
   await expect(page.locator(".brand-mark img")).toHaveAttribute("src", branding.icon);
 });
+
+for (const limit of [4, 3]) {
+  test(`spans large categories with at most ${limit} cards per column when space permits`, async ({
+    page,
+  }) => {
+    const largeApps = [
+      ...Array.from({ length: 8 }, (_, i) => ({
+        ...apps[0]!,
+        id: `media-${i}`,
+        name: `Media ${i + 1}`,
+        categories: ["Media"],
+      })),
+      ...Array.from({ length: 11 }, (_, i) => ({
+        ...apps[0]!,
+        id: `tools-${i}`,
+        name: `Tools ${i + 1}`,
+        categories: ["Tools"],
+      })),
+    ];
+    await page.route("**/api/session", (route) =>
+      route.fulfill({
+        json: {
+          title: "Homelab",
+          subtitle: "dashboard",
+          icon: "/favicon.svg",
+          maxCardsPerColumn: limit,
+          user: { name: "Mircea", email: null },
+        },
+      }),
+    );
+    await page.route("**/api/apps", (route) =>
+      route.fulfill({ json: { apps: largeApps, updatedAt: "test" } }),
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/");
+    const media = page.getByRole("region", { name: "Media", exact: true });
+    const tools = page.getByRole("region", { name: "Tools", exact: true });
+    const geometry = (section: import("@playwright/test").Locator) =>
+      section.locator(".app-card").evaluateAll((cards) => ({
+        columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().x))).size,
+        rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().y))).size,
+      }));
+    await expect(tools.getByRole("link")).toHaveCount(11);
+    expect(await geometry(media)).toEqual({
+      columns: Math.ceil(8 / limit),
+      rows: Math.ceil(8 / Math.ceil(8 / limit)),
+    });
+    expect(await geometry(tools)).toEqual({
+      columns: Math.ceil(11 / limit),
+      rows: Math.ceil(11 / Math.ceil(11 / limit)),
+    });
+    await expect(tools.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(tools.getByRole("heading", { level: 3 })).toHaveText(
+      Array.from({ length: 11 }, (_, i) => `Tools ${i + 1}`),
+    );
+    await page.getByRole("button", { name: "Row layout" }).click();
+    expect(await geometry(tools)).toEqual({ columns: 5, rows: 3 });
+    await page.getByRole("button", { name: "Column layout" }).click();
+    await page.getByRole("textbox", { name: "Search apps" }).fill("Tools 11");
+    await expect(tools.getByRole("link")).toHaveCount(1);
+    expect(await geometry(tools)).toEqual({ columns: 1, rows: 1 });
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await geometry(tools)).toEqual({ columns: 1, rows: 11 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(tools.getByRole("link")).toHaveCount(11);
+  });
+}

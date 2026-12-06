@@ -65,6 +65,7 @@ export async function createApp(config: Config, deps: Dependencies) {
   });
   app.get("/healthz", async () => ({ status: "ok" }));
   app.get("/api/session", async (request): Promise<SessionResponse> => ({
+    maxCardsPerColumn: config.maxCardsPerColumn,
     title: config.title,
     subtitle: config.subtitle,
     icon: config.icon,

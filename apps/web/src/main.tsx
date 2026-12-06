@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowDownAZ,
   ArrowUpRight,
   CircleAlert,
   Grid2X2,
-  LayoutGrid,
+  Columns3,
+  Rows3,
+  FolderOpen,
   LogOut,
   Moon,
   RefreshCw,
@@ -15,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { AppsResponse, DashboardApp, SessionResponse } from "@keycloak-dashboard/shared";
-import "@fontsource-variable/geist";
+import "@fontsource-variable/noto-sans";
 import "./style.css";
 async function api<T>(url: string, method = "GET"): Promise<T> {
   const response = await fetch(url, {
@@ -80,13 +81,11 @@ function AppIcon({ app }: { app: DashboardApp }) {
 function AppCard({ app }: { app: DashboardApp }) {
   return (
     <a className="app-card" href={app.url} target="_blank" rel="noopener noreferrer">
-      <div className="card-top">
-        <AppIcon app={app} />
-        <ArrowUpRight className="card-arrow" size={19} aria-hidden="true" />
-      </div>
-      <h3>{app.name}</h3>
-      <p className="app-description">{app.description || new URL(app.url).hostname}</p>
-      <span className="card-domain">{new URL(app.url).hostname}</span>
+      <AppIcon app={app} />
+      <span className="app-copy">
+        <h3>{app.name}</h3>
+        <span className="app-description">{app.description || new URL(app.url).hostname}</span>
+      </span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -98,7 +97,20 @@ function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All apps");
+  const [layout, setLayout] = useState(() => {
+    try {
+      return localStorage.getItem("layout") === "rows" ? "rows" : "columns";
+    } catch {
+      return "columns";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("layout", layout);
+    } catch {
+      /* Optional preference storage. */
+    }
+  }, [layout]);
   const [theme, setTheme] = useState(() => {
     try {
       return (
@@ -246,100 +258,26 @@ function Dashboard() {
       </div>
     );
   const apps = data?.apps ?? [];
-  const categories = [...new Set(apps.flatMap((app) => app.categories))].sort();
-  const activeCategory = category === "All apps" || categories.includes(category) ? category : "All apps";
   const normalized = query.toLocaleLowerCase().trim();
-  const filtered = apps.filter(
-    (app) =>
-      (activeCategory === "All apps" || app.categories.includes(activeCategory)) &&
-      [app.name, app.description, app.url, ...app.categories]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(normalized),
+  const filtered = apps.filter((app) =>
+    [app.name, app.description, app.url, ...app.categories]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalized),
   );
-  const sections = activeCategory === "All apps" ? categories : [activeCategory];
-  const name = session.user.name.split(" ")[0];
+  const categories = [...new Set(filtered.flatMap((app) => app.categories))].sort();
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <Brand branding={branding} />
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="App categories">
-          <button
-            className={`nav-item ${activeCategory === "All apps" ? "active" : ""}`}
-            onClick={() => setCategory("All apps")}
-          >
-            <LayoutGrid size={18} />
-            <span>All apps</span>
-            <span className="count">{apps.length}</span>
-          </button>
-          <div className="nav-caption">COLLECTIONS</div>
-          {categories.map((c) => (
-            <button
-              key={c}
-              className={`nav-item ${activeCategory === c ? "active" : ""}`}
-              onClick={() => setCategory(c)}
-            >
-              <span className="category-dot" />
-              <span>{c}</span>
-              <span className="count">{apps.filter((a) => a.categories.includes(c)).length}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <span className="avatar">{session.user.name.slice(0, 1).toLocaleUpperCase()}</span>
-          <div className="user">
-            <strong>{session.user.name}</strong>
-            <span>{session.user.email || "Personal workspace"}</span>
-          </div>
-          <button className="icon-button" disabled={busy} onClick={() => void logout()} aria-label="Sign out">
-            <LogOut size={17} />
-          </button>
-        </div>
-      </aside>
-      <div className="main-column">
-        <header className="topbar">
-          <span className="breadcrumb">
-            Workspace <span>/</span> <strong>{activeCategory}</strong>
-          </span>
-          <div className="topbar-actions">
-            <span className="private-badge">
-              <ShieldCheck size={13} /> Personal workspace
-            </span>
-            {toggle}
-            <button
-              className="icon-button mobile-logout"
-              disabled={busy}
-              onClick={() => void logout()}
-              aria-label="Sign out"
-            >
-              <LogOut size={17} />
-            </button>
-          </div>
-        </header>
-        <main className="content">
-          <div className="heading">
-            <div>
-              <span className="eyebrow">MAKE YOURSELF AT HOME</span>
-              <h1>{activeCategory === "All apps" ? `Hello, ${name}.` : activeCategory}</h1>
-              <p>
-                {activeCategory === "All apps"
-                  ? branding.subtitle
-                  : "Your tools for " + activeCategory.toLocaleLowerCase() + "."}
-              </p>
-            </div>
-            <button className="secondary-button" disabled={busy} onClick={() => void loadApps(true)}>
-              <RefreshCw size={15} className={busy ? "spinning" : ""} />
-              {busy ? "Refreshing…" : "Refresh apps"}
-            </button>
-          </div>
-          <div className="toolbar">
+      <header className="topbar">
+        <div className="toolbar">
+          <Brand branding={branding} />
+          <div className="toolbar-actions">
             <label className="search">
-              <Search size={18} />
+              <Search size={16} aria-hidden="true" />
               <span className="sr-only">Search apps</span>
               <input
                 ref={search}
-                placeholder="Find an app…"
+                placeholder="Search apps…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -351,76 +289,121 @@ function Dashboard() {
                 <kbd>/</kbd>
               )}
             </label>
-            <span className="sort-label">
-              <ArrowDownAZ size={16} /> Alphabetical
-            </span>
+            <button
+              className="icon-button"
+              disabled={busy}
+              onClick={() => void loadApps(true)}
+              aria-label="Refresh apps"
+              title="Refresh apps"
+            >
+              <RefreshCw size={18} className={busy ? "spinning" : ""} />
+            </button>
+            {toggle}
+            <details className="account">
+              <summary aria-label="Account menu" title={session.user.name}>
+                <span className="avatar">{session.user.name.slice(0, 1).toLocaleUpperCase()}</span>
+              </summary>
+              <div className="account-menu">
+                <strong>{session.user.name}</strong>
+                {session.user.email && <span>{session.user.email}</span>}
+                <button disabled={busy} onClick={() => void logout()}>
+                  <LogOut size={16} /> Sign out
+                </button>
+              </div>
+            </details>
           </div>
-          {error && (
-            <div className="notice" role="alert">
-              <CircleAlert size={18} />
-              <span>{error}</span>
-              <button onClick={() => void loadApps()}>Try again</button>
-            </div>
-          )}
-          <div aria-live="polite" className="sr-only">
-            {busy ? "Loading apps" : `${filtered.length} apps found`}
+        </div>
+      </header>
+      <main className="content">
+        <h1 className="sr-only">{branding.title}</h1>
+        <div className="workspace-line">
+          <span aria-live="polite">
+            {busy
+              ? "Loading apps…"
+              : `${filtered.length} ${filtered.length === 1 ? "application" : "applications"}`}
+          </span>
+          <div className="layout-controls" role="group" aria-label="App layout">
+            <button
+              onClick={() => setLayout("columns")}
+              aria-pressed={layout === "columns"}
+              aria-label="Column layout"
+              title="Column layout"
+            >
+              <Columns3 size={15} />
+            </button>
+            <button
+              onClick={() => setLayout("rows")}
+              aria-pressed={layout === "rows"}
+              aria-label="Row layout"
+              title="Row layout"
+            >
+              <Rows3 size={15} />
+            </button>
           </div>
-          {!data && busy ? (
-            <div className="card-grid" aria-label="Loading apps">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div key={n} className="skeleton" />
-              ))}
-            </div>
-          ) : filtered.length ? (
-            sections.map((c) => {
-              const items = filtered.filter((a) => a.categories.includes(c));
-              return items.length ? (
-                <section className="collection" key={c} aria-label={c}>
+        </div>
+        {error && (
+          <div className="notice" role="alert">
+            <CircleAlert size={18} />
+            <span>{error}</span>
+            <button onClick={() => void loadApps()}>Try again</button>
+          </div>
+        )}
+        {!data && busy ? (
+          <div className="collections" aria-label="Loading apps">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div key={n} className="skeleton" />
+            ))}
+          </div>
+        ) : filtered.length ? (
+          <div className={`collections ${layout}`}>
+            {categories.map((category) => {
+              const items = filtered.filter((app) => app.categories.includes(category));
+              return (
+                <section
+                  className="collection"
+                  key={category}
+                  aria-label={category}
+                  style={
+                    {
+                      "--desired-columns": Math.ceil(items.length / (session.maxCardsPerColumn ?? 4)),
+                      "--item-count": items.length,
+                    } as React.CSSProperties
+                  }
+                >
                   <div className="section-heading">
-                    <h2>{c}</h2>
-                    <span>{items.length}</span>
-                    <div />
+                    <FolderOpen size={21} aria-hidden="true" />
+                    <h2>{category}</h2>
+                    <small>{items.length}</small>
                   </div>
-                  <div className="card-grid">
+                  <div className="collection-items">
                     {items.map((app) => (
                       <AppCard key={app.id} app={app} />
                     ))}
                   </div>
                 </section>
-              ) : null;
-            })
-          ) : (
-            !error && (
-              <div className="empty">
-                <Search size={30} />
-                <h2>{query ? "No apps found" : "Nothing here yet"}</h2>
-                <p>
-                  {query
-                    ? "Try a different search or collection."
-                    : "Apps will appear here when access is assigned to your account."}
-                </p>
-                {query && (
-                  <button
-                    className="secondary-button"
-                    onClick={() => {
-                      setQuery("");
-                      setCategory("All apps");
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            )
-          )}
-        </main>
-        <footer>
-          <span>
-            {filtered.length} {filtered.length === 1 ? "app" : "apps"} in your workspace
-          </span>
-          <span>{branding.title}</span>
-        </footer>
-      </div>
+              );
+            })}
+          </div>
+        ) : (
+          !error && (
+            <div className="empty">
+              <Search size={30} />
+              <h2>{query ? "No apps found" : "Nothing here yet"}</h2>
+              <p>
+                {query
+                  ? "Try a different search."
+                  : "Apps will appear here when access is assigned to your account."}
+              </p>
+              {query && (
+                <button className="secondary-button" onClick={() => setQuery("")}>
+                  Clear search
+                </button>
+              )}
+            </div>
+          )
+        )}
+        <footer>{branding.title}</footer>
+      </main>
     </div>
   );
 }
