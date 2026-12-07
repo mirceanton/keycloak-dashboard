@@ -59,7 +59,7 @@ test("searches grouped apps, switches layouts, falls back from missing icons, an
   await expect(page.locator(".collections")).toHaveClass(/rows/);
   await page.reload();
   await expect(page.getByRole("button", { name: "Row layout" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Column layout" }).click();
+  await page.getByRole("button", { name: "Column layout", exact: true }).click();
   await expect(page.getByRole("link", { name: /SearXNG/ })).toBeVisible();
   await page.locator('summary[aria-label="Account menu"]').click();
   await page.getByRole("button", { name: /Switch to .* theme/ }).click();
@@ -213,7 +213,7 @@ for (const limit of [4, 3]) {
     );
     await page.getByRole("button", { name: "Row layout" }).click();
     expect(await geometry(tools)).toEqual({ columns: 5, rows: 3 });
-    await page.getByRole("button", { name: "Column layout" }).click();
+    await page.getByRole("button", { name: "Column layout", exact: true }).click();
     await page.getByRole("textbox", { name: "Search apps" }).fill("Tools 11");
     await expect(tools.getByRole("link")).toHaveCount(1);
     expect(await geometry(tools)).toEqual({ columns: 1, rows: 1 });
@@ -224,3 +224,70 @@ for (const limit of [4, 3]) {
     await expect(tools.getByRole("link")).toHaveCount(11);
   });
 }
+
+test("vertical columns keep alphabetical order and pack uneven groups", async ({ page }) => {
+  const uneven = [
+    ...Array.from({ length: 8 }, (_, i) => ({
+      ...apps[0]!,
+      id: `alpha-${i}`,
+      name: `Alpha ${i + 1}`,
+      categories: ["Alpha"],
+    })),
+    { ...apps[0]!, id: "beta-1", name: "Beta 1", categories: ["Beta"] },
+    { ...apps[0]!, id: "gamma-1", name: "Gamma 1", categories: ["Gamma"] },
+    ...Array.from({ length: 3 }, (_, i) => ({
+      ...apps[0]!,
+      id: `delta-${i}`,
+      name: `Delta ${i + 1}`,
+      categories: ["Delta"],
+    })),
+    ...Array.from({ length: 7 }, (_, i) => ({
+      ...apps[0]!,
+      id: `epsilon-${i}`,
+      name: `Epsilon ${i + 1}`,
+      categories: ["Epsilon"],
+    })),
+    { ...apps[0]!, id: "zeta-1", name: "Zeta 1", categories: ["Zeta"] },
+    { ...apps[0]!, id: "eta-1", name: "Eta 1", categories: ["Eta"] },
+    ...Array.from({ length: 2 }, (_, i) => ({
+      ...apps[0]!,
+      id: `theta-${i}`,
+      name: `Theta ${i + 1}`,
+      categories: ["Theta"],
+    })),
+  ];
+  await page.route("**/api/apps", (route) => route.fulfill({ json: { apps: uneven, updatedAt: "test" } }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Vertical column layout" }).click();
+  const collections = page.locator(".collections");
+  await expect(collections).toHaveClass(/vertical/);
+  const sorted = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"].sort();
+  /* Column-major DOM order stays alphabetical: each column is a contiguous run. */
+  await expect(collections.locator(".section-heading h2")).toHaveText(sorted);
+  const stacks = await collections
+    .locator(".stack")
+    .evaluateAll((els) => els.map((el) => el.querySelectorAll(".collection").length));
+  expect(stacks).toHaveLength(5);
+  expect(stacks.every((count) => count > 0)).toBe(true);
+  /* Balanced packing is shorter than the row-aligned grid for uneven groups. */
+  const verticalHeight = (await collections.boundingBox())!.height;
+  await page.getByRole("button", { name: "Column layout", exact: true }).click();
+  const columnsHeight = (await collections.boundingBox())!.height;
+  expect(verticalHeight).toBeLessThan(columnsHeight);
+  await page.getByRole("button", { name: "Vertical column layout" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Vertical column layout" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("textbox", { name: "Search apps" }).fill("Alpha 1");
+  await expect(collections.locator(".collection")).toHaveCount(1);
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(collections.locator(".collection")).toHaveCount(8);
+  /* Narrow screens fall back to a single alphabetical stack. */
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(collections.locator(".stack")).toHaveCount(1);
+  await expect(collections.locator(".section-heading h2")).toHaveText(sorted);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

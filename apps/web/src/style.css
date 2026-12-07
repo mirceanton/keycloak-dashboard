@@ -300,6 +300,17 @@ summary:focus-visible {
   grid-auto-flow: column;
   gap: 13px 22px;
 }
+.collections.vertical {
+  display: flex;
+  align-items: flex-start;
+}
+.vertical .stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
 .section-heading {
   display: flex;
   align-items: center;
@@ -593,6 +604,9 @@ footer {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 25px 20px;
   }
+  .vertical .stack {
+    gap: 25px;
+  }
   .section-heading h2 {
     font-size: 19px;
   }
@@ -655,6 +669,12 @@ footer {
   }
   .collections {
     --layout-columns: 1;
+    display: block;
+  }
+  .collections.vertical {
+    display: block;
+  }
+  .vertical .stack {
     display: block;
   }
   .collection {
