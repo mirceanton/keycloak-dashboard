@@ -4,6 +4,7 @@ import {
   CircleAlert,
   Grid2X2,
   Columns3,
+  Newspaper,
   Rows3,
   FolderOpen,
   LogOut,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { AppsResponse, DashboardApp, SessionResponse } from "@keycloak-dashboard/shared";
+import { partitionColumns } from "./layout";
 import "@fontsource-variable/noto-sans";
 import "./style.css";
 async function api<T>(url: string, method = "GET"): Promise<T> {
@@ -88,6 +90,60 @@ function AppCard({ app }: { app: DashboardApp }) {
     </a>
   );
 }
+function Collection({
+  category,
+  items,
+  maxCardsPerColumn,
+}: {
+  category: string;
+  items: DashboardApp[];
+  maxCardsPerColumn: number;
+}) {
+  return (
+    <section
+      className="collection"
+      aria-label={category}
+      style={
+        {
+          "--desired-columns": Math.ceil(items.length / maxCardsPerColumn),
+          "--item-count": items.length,
+        } as React.CSSProperties
+      }
+    >
+      <div className="section-heading">
+        <FolderOpen size={21} aria-hidden="true" />
+        <h2>{category}</h2>
+        <small>{items.length}</small>
+      </div>
+      <div className="collection-items">
+        {items.map((app) => (
+          <AppCard key={app.id} app={app} />
+        ))}
+      </div>
+    </section>
+  );
+}
+type Layout = "columns" | "rows" | "vertical";
+/* Mirrors the .collections breakpoints in style.css. */
+function layoutColumnCount() {
+  if (matchMedia("(max-width: 480px)").matches) return 1;
+  if (matchMedia("(max-width: 730px)").matches) return 2;
+  if (matchMedia("(max-width: 1000px)").matches) return 3;
+  if (matchMedia("(max-width: 1250px)").matches) return 4;
+  return 5;
+}
+function useLayoutColumns() {
+  const [columns, setColumns] = useState(layoutColumnCount);
+  useEffect(() => {
+    const queries = [480, 730, 1000, 1250].map((width) => matchMedia(`(max-width: ${width}px)`));
+    const update = () => setColumns(layoutColumnCount());
+    for (const query of queries) query.addEventListener("change", update);
+    return () => {
+      for (const query of queries) query.removeEventListener("change", update);
+    };
+  }, []);
+  return columns;
+}
 function Dashboard() {
   const [session, setSession] = useState<SessionResponse | null>(null);
   const branding = session ?? defaultBranding;
@@ -95,13 +151,15 @@ function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [layout, setLayout] = useState(() => {
+  const [layout, setLayout] = useState<Layout>(() => {
     try {
-      return localStorage.getItem("layout") === "rows" ? "rows" : "columns";
+      const stored = localStorage.getItem("layout");
+      return stored === "rows" || stored === "vertical" ? stored : "columns";
     } catch {
       return "columns";
     }
   });
+  const layoutColumns = useLayoutColumns();
   useEffect(() => {
     try {
       localStorage.setItem("layout", layout);
@@ -263,6 +321,17 @@ function Dashboard() {
       .includes(normalized),
   );
   const categories = [...new Set(filtered.flatMap((app) => app.categories))].sort();
+  const collections = categories.map((category) => ({
+    category,
+    items: filtered.filter((app) => app.categories.includes(category)),
+  }));
+  const maxCardsPerColumn = session.maxCardsPerColumn ?? 4;
+  /* Estimated section height (heading + gaps ≈ 70px, card + gap ≈ 98px);
+     only used to choose balanced cut points, never for rendering. */
+  const verticalRuns =
+    layout === "vertical"
+      ? partitionColumns(collections, layoutColumns, ({ items }) => 70 + items.length * 98)
+      : [];
   return (
     <div className="shell">
       <header className="topbar">
@@ -329,6 +398,14 @@ function Dashboard() {
               <Columns3 size={15} />
             </button>
             <button
+              onClick={() => setLayout("vertical")}
+              aria-pressed={layout === "vertical"}
+              aria-label="Vertical column layout"
+              title="Vertical columns"
+            >
+              <Newspaper size={15} />
+            </button>
+            <button
               onClick={() => setLayout("rows")}
               aria-pressed={layout === "rows"}
               aria-label="Row layout"
@@ -352,35 +429,33 @@ function Dashboard() {
             ))}
           </div>
         ) : filtered.length ? (
-          <div className={`collections ${layout}`}>
-            {categories.map((category) => {
-              const items = filtered.filter((app) => app.categories.includes(category));
-              return (
-                <section
-                  className="collection"
+          layout === "vertical" ? (
+            <div className="collections vertical">
+              {verticalRuns.map((run, index) => (
+                <div className="stack" key={index}>
+                  {run.map(({ category, items }) => (
+                    <Collection
+                      key={category}
+                      category={category}
+                      items={items}
+                      maxCardsPerColumn={maxCardsPerColumn}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={`collections ${layout}`}>
+              {collections.map(({ category, items }) => (
+                <Collection
                   key={category}
-                  aria-label={category}
-                  style={
-                    {
-                      "--desired-columns": Math.ceil(items.length / (session.maxCardsPerColumn ?? 4)),
-                      "--item-count": items.length,
-                    } as React.CSSProperties
-                  }
-                >
-                  <div className="section-heading">
-                    <FolderOpen size={21} aria-hidden="true" />
-                    <h2>{category}</h2>
-                    <small>{items.length}</small>
-                  </div>
-                  <div className="collection-items">
-                    {items.map((app) => (
-                      <AppCard key={app.id} app={app} />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+                  category={category}
+                  items={items}
+                  maxCardsPerColumn={maxCardsPerColumn}
+                />
+              ))}
+            </div>
+          )
         ) : (
           !error && (
             <div className="empty">
