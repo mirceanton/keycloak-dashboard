@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG NODE_IMAGE=node:26.14.0-bookworm-slim
+ARG NODE_IMAGE=node:26.15.0-bookworm-slim
 FROM ${NODE_IMAGE} AS build
 RUN npm install --global pnpm@12.10.1
 WORKDIR /app
