@@ -10,7 +10,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
-    "@fontsource-variable/noto-sans": "^5.3.0",
+    "@fontsource-variable/noto-sans": "^6.0.0",
     "@keycloak-dashboard/shared": "workspace:*",
     "lucide-react": "^1.28.0",
     "react": "^19.2.8",
