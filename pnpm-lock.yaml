@@ -58,8 +58,8 @@ importers:
   apps/web:
     dependencies:
       '@fontsource-variable/noto-sans':
-        specifier: ^5.3.0
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.1
       '@keycloak-dashboard/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -295,8 +295,8 @@ packages:
   '@fastify/static@11.0.0':
     resolution: {integrity: sha512-QCa8K1wesN35bBXnI0zmXJWjUoisrTtiaXJpbGBUjWH6vATzQ9B0Z4GVjmoF08N7CtLHAOvUWzpUqxrFIJBuMQ==}
 
-  '@fontsource-variable/noto-sans@5.3.1':
-    resolution: {integrity: sha512-0gTcGz9cgdVkek5D/eg611+2tb+cksWMBU76i/FJZmBIUraTDUDJKRiyxWGneubCbOUY1aQURcNzvzMFJBvQug==}
+  '@fontsource-variable/noto-sans@6.0.1':
+    resolution: {integrity: sha512-zl/s0uTGqGF5ghyVh0wxO8ERn2qj5i0DM8dJ4+G4ciSMFQm9V07HaqdXyvz3wsl+13D3yTeDycVtX1janVz2Ng==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -1410,7 +1410,7 @@ snapshots:
       fastq: 1.20.3
       glob: 14.0.7
 
-  '@fontsource-variable/noto-sans@5.3.1': {}
+  '@fontsource-variable/noto-sans@6.0.1': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
